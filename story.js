@@ -361,6 +361,7 @@ $("#motion").onclick = () => {
 $("#speed").onclick = () => {
   speed = speed === 2 ? 0.5 : speed * 2;
   $("#speed").textContent = speed + "×";
+  $("#speed").setAttribute("aria-label", speed + "× animation speed");
   draw(model());
 };
 slider.oninput = toggle.onchange = update;
