@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Scaling Pitlane · Interactive system design</title>
+    <meta
+      name="description"
+      content="Follow a workshop search through seven architecture decisions. Simulate load, failover, bot traffic and caching in your browser."
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="story.js"></script>
+  </head>
+  <body>
+    <svg hidden aria-hidden="true" style="display: none">
+      <symbol id="network" viewBox="0 0 24 24">
+        <rect x="16" y="16" width="6" height="6" rx="1" />
+        <rect x="2" y="16" width="6" height="6" rx="1" />
+        <rect x="9" y="2" width="6" height="6" rx="1" />
+        <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" />
+        <path d="M12 12V8" />
+      </symbol>
+      <symbol id="shield-check" viewBox="0 0 24 24">
+        <path
+          d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+        />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="bot" viewBox="0 0 24 24">
+        <path d="M12 8V4H8" />
+        <rect width="16" height="12" x="4" y="8" rx="2" />
+        <path d="M2 14h2" />
+        <path d="M20 14h2" />
+        <path d="M15 13v2" />
+        <path d="M9 13v2" />
+      </symbol>
+      <symbol id="workflow" viewBox="0 0 24 24">
+        <rect width="8" height="8" x="3" y="3" rx="2" />
+        <path d="M7 11v4a2 2 0 0 0 2 2h4" />
+        <rect width="8" height="8" x="13" y="13" rx="2" />
+      </symbol>
+      <symbol id="route" viewBox="0 0 24 24">
+        <path d="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15" />
+        <circle cx="18" cy="19" r="3" />
+        <circle cx="6" cy="5" r="3" />
+      </symbol>
+      <symbol id="users" viewBox="0 0 24 24">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <path d="M16 3.128a4 4 0 0 1 0 7.744" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <circle cx="9" cy="7" r="4" />
+      </symbol>
+      <symbol id="globe" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+        <path d="M2 12h20" />
+      </symbol>
+      <symbol id="server" viewBox="0 0 24 24">
+        <rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
+        <rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
+        <line x1="6" x2="6.01" y1="6" y2="6" />
+        <line x1="6" x2="6.01" y1="18" y2="18" />
+      </symbol>
+      <symbol id="database" viewBox="0 0 24 24">
+        <ellipse cx="12" cy="5" rx="9" ry="3" />
+        <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+        <path d="M3 12a9 3 0 0 0 18 0" />
+      </symbol>
+      <symbol id="blocks" viewBox="0 0 24 24">
+        <path
+          d="M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2"
+        />
+        <rect x="14" y="2" width="8" height="8" rx="1" />
+      </symbol>
+      <symbol id="hard-drive" viewBox="0 0 24 24">
+        <path d="M10 16h.01" />
+        <path
+          d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
+        />
+        <path d="M21.946 12.013H2.054" />
+        <path d="M6 16h.01" />
+      </symbol>
+      <symbol id="cpu" viewBox="0 0 24 24">
+        <path d="M12 20v2" />
+        <path d="M12 2v2" />
+        <path d="M17 20v2" />
+        <path d="M17 2v2" />
+        <path d="M2 12h2" />
+        <path d="M2 17h2" />
+        <path d="M2 7h2" />
+        <path d="M20 12h2" />
+        <path d="M20 17h2" />
+        <path d="M20 7h2" />
+        <path d="M7 20v2" />
+        <path d="M7 2v2" />
+        <rect x="4" y="4" width="16" height="16" rx="2" />
+        <rect x="8" y="8" width="8" height="8" rx="1" />
+      </symbol>
+      <symbol id="arrow-right" viewBox="0 0 24 24">
+        <path d="M5 12h14" />
+        <path d="m12 5 7 7-7 7" />
+      </symbol>
+      <symbol id="arrow-left" viewBox="0 0 24 24">
+        <path d="m12 19-7-7 7-7" />
+        <path d="M19 12H5" />
+      </symbol>
+      <symbol id="play" viewBox="0 0 24 24">
+        <path
+          d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"
+        />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24">
+        <rect x="14" y="3" width="5" height="18" rx="1" />
+        <rect x="5" y="3" width="5" height="18" rx="1" />
+      </symbol>
+      <symbol id="rotate-ccw" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+        <path d="M3 3v5h5" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5" />
+      </symbol>
+      <symbol id="book-open" viewBox="0 0 24 24">
+        <path d="M12 5v16" />
+        <path
+          d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"
+        />
+      </symbol>
+      <symbol id="activity" viewBox="0 0 24 24">
+        <path
+          d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"
+        />
+      </symbol>
+      <symbol id="external-link" viewBox="0 0 24 24">
+        <path d="M15 3h6v6" />
+        <path d="M10 14 21 3" />
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      </symbol>
+      <symbol id="cloud" viewBox="0 0 24 24">
+        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9" />
+      </symbol>
+      <symbol id="layers" viewBox="0 0 24 24">
+        <path
+          d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
+        />
+        <path
+          d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
+        />
+        <path
+          d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
+        />
+      </symbol>
+      <symbol id="car" viewBox="0 0 24 24">
+        <path
+          d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"
+        />
+        <circle cx="7" cy="17" r="2" />
+        <path d="M9 17h6" />
+        <circle cx="17" cy="17" r="2" />
+      </symbol>
+    </svg>
+    <header>
+      <div class="wrap">
+        <strong><i></i>pitlane</strong><span>Engineering portfolio</span>
+        <a href="https://github.com/Ak0012/pitlane-architecture"
+          >Source <svg aria-hidden="true"><use href="#external-link" /></svg
+        ></a>
+      </div>
+    </header>
+    <main class="wrap">
+      <aside>
+        <p class="cap">System design &nbsp;/&nbsp; 01</p>
+        <h1>Scaling Pitlane</h1>
+        <p>Follow a driver’s search for a nearby tyre shop as demand grows.</p>
+        <nav aria-label="Chapters"></nav>
+      </aside>
+      <article>
+        <div id="chapter" class="cap"></div>
+        <h2 tabindex="-1"></h2>
+        <p id="summary"></p>
+        <section class="panel" aria-label="Request flow simulator">
+          <div class="bar">
+            <b
+              ><svg aria-hidden="true"><use href="#activity" /></svg> Request
+              flow</b
+            >
+            <button
+              id="restart"
+              aria-label="Reset this chapter"
+              title="Reset this chapter"
+            >
+              <svg aria-hidden="true"><use href="#rotate-ccw" /></svg>
+            </button>
+            <button id="speed" aria-label="Change animation speed">1×</button
+            ><button id="motion"></button>
+          </div>
+          <div id="scene" aria-hidden="true">
+            <svg id="lines"></svg>
+            <div id="nodes"></div>
+          </div>
+          <div id="flow" class="sr"></div>
+          <div class="controls">
+            <label for="load"
+              >Customer traffic <output for="load"></output
+            ></label>
+            <input
+              id="load"
+              type="range"
+              min="10"
+              max="400"
+              step="10"
+              value="40"
+            />
+            <label id="option"><input type="checkbox" /><span></span></label>
+          </div>
+          <div id="metrics"></div>
+        </section>
+        <p class="fine">
+          Illustrative requests per second · No live traffic or AWS resources
+        </p>
+        <section class="decision">
+          <h3 id="result" aria-live="polite"></h3>
+          <p id="note"></p>
+          <details>
+            <summary>How the model works</summary>
+            <p id="math"></p>
+            <p>
+              Each healthy app server can handle 100 requests/s. The shared
+              database can handle 200 reads/s. Excess work fails immediately.
+              Actual capacity depends on query cost, queueing and hardware.
+              Moving dots sample the flow.
+            </p>
+          </details>
+        </section>
+        <div class="end">
+          <button id="prev"></button><button id="next"></button>
+        </div>
+      </article>
+    </main>
+    <footer class="wrap">
+      Built by <a href="https://github.com/Ak0012">Ak0012</a> · Animation
+      inspiration from
+      <a href="https://algomaster.io/animations/system-design">AlgoMaster</a>
+    </footer>
+  </body>
+</html>
