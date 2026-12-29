@@ -101,6 +101,21 @@ nav.innerHTML = chapters
       "</a>",
   )
   .join("");
+const browse = $("#browse");
+function expand(open) {
+  browse.setAttribute("aria-expanded", String(open));
+  browse.textContent =
+    (open ? "Hide chapters" : "All " + chapters.length + " chapters") +
+    (open ? " ▴" : " ▾");
+}
+expand(false);
+browse.onclick = () => expand(browse.getAttribute("aria-expanded") !== "true");
+nav.onclick = (e) => {
+  if (e.target.closest("a")?.hash === location.hash) {
+    expand(false);
+    $("h2").focus();
+  }
+};
 function model() {
   if (lab)
     return {
@@ -405,9 +420,11 @@ function show() {
   for (const a of nav.children) a.removeAttribute("aria-current");
   const active = nav.children[step];
   active.setAttribute("aria-current", "step");
-  nav.scrollLeft = active.offsetLeft - nav.offsetLeft - 10;
-  if (nav.scrollHeight > nav.clientHeight + 5)
-    nav.scrollTop = active.offsetTop - nav.clientHeight / 2;
+  expand(false);
+  const jump = $("#jump");
+  const target = lab ? 0 : firstLab;
+  jump.href = "#step-" + (target + 1);
+  jump.textContent = number(target) + " · " + chapters[target][0] + " →";
   $("#chapter").textContent =
     number(step) +
     " / " +

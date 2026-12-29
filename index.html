@@ -8,9 +8,9 @@
       name="description"
       content="Follow a workshop search through sixteen architecture decisions. Simulate load, failover, bot traffic and caching in your browser."
     />
-    <link rel="stylesheet" href="style.css" />
-    <script defer src="labs.js"></script>
-    <script defer src="story.js"></script>
+    <link rel="stylesheet" href="style.css?v=16-2" />
+    <script defer src="labs.js?v=16-2"></script>
+    <script defer src="story.js?v=16-2"></script>
   </head>
   <body>
     <svg hidden aria-hidden="true" style="display: none">
@@ -173,7 +173,13 @@
         <p class="cap">System design &nbsp;/&nbsp; 01</p>
         <h1>Scaling Pitlane</h1>
         <p>From finding a tyre shop to booking, delivery and recovery.</p>
-        <nav aria-label="Chapters"></nav>
+        <div class="directory">
+          <button id="browse" aria-expanded="false" aria-controls="chapters">
+            All chapters
+          </button>
+          <a id="jump" href="#step-8">08 · Message queues →</a>
+        </div>
+        <nav id="chapters" aria-label="Chapters"></nav>
       </aside>
       <article>
         <div id="chapter" class="cap"></div>
