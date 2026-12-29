@@ -431,3 +431,63 @@ footer a {
     font-size: 10px;
   }
 }
+#advance {
+  margin: 12px auto 0;
+  background: var(--blue);
+  color: white;
+}
+#advance:hover {
+  background: #2639ab;
+}
+@media (min-width: 1001px) {
+  nav {
+    max-height: clamp(400px, 65vh, 900px);
+    overflow: auto;
+    scrollbar-width: thin;
+    padding: 4px;
+    position: relative;
+  }
+  nav a {
+    padding: 8px;
+  }
+}
+@media (max-width: 650px) {
+  #controlName {
+    max-width: 120px;
+  }
+  #metrics b {
+    font-size: 17px;
+  }
+  .end button {
+    padding: 10px 8px;
+  }
+}
+#backlog {
+  background: #fafbfe;
+  padding: 0 6% 15px;
+  font-size: 12px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+#backlog > div {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+#backlog b {
+  min-width: 68px;
+  text-align: right;
+}
+.track {
+  overflow: hidden;
+  border-radius: 4px;
+  background: #e3e8f3;
+}
+.track div {
+  height: 8px;
+  background: var(--blue);
+}
+#backlog > div + div .track div {
+  background: #8648c4;
+}

@@ -13,6 +13,15 @@ A driver searches for a tyre shop. What happens to that request during an evenin
 | [Bot traffic](https://ak0012.github.io/pitlane-architecture/#step-5) | Compare successful driver searches with and without a burst. |
 | [Edge protection](https://ak0012.github.io/pitlane-architecture/#step-6) | Toggle a simplified rate rule. |
 | [Database caching](https://ak0012.github.io/pitlane-architecture/#step-7) | Turn off Redis and watch the read budget. |
+| [Message queues](https://ak0012.github.io/pitlane-architecture/#step-8) | A burst of bookings creates confirmation jobs. Change the arrival rate, then advance time. Set arrivals to zero to drain the queue. |
+| [Worker scaling](https://ak0012.github.io/pitlane-architecture/#step-9) | A backlog of 600 notifications is waiting. Try scaling out to clear it in 30 seconds while new jobs keep arriving. |
+| [Retries & DLQ](https://ak0012.github.io/pitlane-architecture/#step-10) | Some workshop photos cannot be decoded. Compare the work spent retrying them with the cost of isolating them for investigation. |
+| [Idempotency](https://ak0012.github.io/pitlane-architecture/#step-11) | A buyer retries checkout after losing the response. Send the same purchase several times and compare the number of orders. |
+| [Read replicas](https://ak0012.github.io/pitlane-architecture/#step-12) | A driver opens the order page two seconds after booking. Move the replication delay past two seconds, then route the buyer to the primary. |
+| [Partitioning](https://ak0012.github.io/pitlane-architecture/#step-13) | Three database shards share 300 workshop updates per second. Increase the busiest city’s share and try distributing shops by ID. |
+| [Live tracking](https://ak0012.github.io/pitlane-architecture/#step-14) | Each active job has one technician and one viewer. Half the viewers connect to another gateway. Turn on shared messaging to reach them. |
+| [Circuit breaker](https://ak0012.github.io/pitlane-architecture/#step-15) | The ETA service is timing out. Compare waiting on every call with temporarily showing a booking without an arrival estimate. |
+| [Disaster recovery](https://ak0012.github.io/pitlane-architecture/#step-16) | A bad migration deletes orders. The last snapshot is 60 minutes old. Compare restoring that snapshot with replaying archived database logs. |
 
 The first chapter reflects the staging topology. All capacities and traffic are illustrative. Later chapters explore possible designs. Every experiment runs locally in your browser without contacting an application or AWS account.
 
@@ -20,8 +29,14 @@ The first chapter reflects the staging topology. All capacities and traffic are 
 
 Open `index.html` directly. The site has no build step or runtime dependencies. The URL fragment selects a chapter. A shared capacity model drives the counters and an SVG flow diagram. Motion starts paused for visitors who prefer reduced motion.
 
+Run `node --test labs.test.js` to verify queue accounting, scaling limits and failure scenarios.
+
 ## Credits and reading
 
 - [AlgoMaster](https://algomaster.io/animations/system-design) inspired the interactive teaching format.
 - [AWS WAF rate-based rules](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based.html)
 - [Lucide icons](Lucide-LICENSE.txt) and [Inter](Inter-LICENSE.txt) are bundled locally under their respective licenses.
+
+- [AWS queue-based scaling](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-using-sqs-queue.html)
+- [SQS delivery semantics](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues-at-least-once-delivery.html)
+- [Dead-letter queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html)

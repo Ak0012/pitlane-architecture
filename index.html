@@ -6,9 +6,10 @@
     <title>Scaling Pitlane · Interactive system design</title>
     <meta
       name="description"
-      content="Follow a workshop search through seven architecture decisions. Simulate load, failover, bot traffic and caching in your browser."
+      content="Follow a workshop search through sixteen architecture decisions. Simulate load, failover, bot traffic and caching in your browser."
     />
     <link rel="stylesheet" href="style.css" />
+    <script defer src="labs.js"></script>
     <script defer src="story.js"></script>
   </head>
   <body>
@@ -171,7 +172,7 @@
       <aside>
         <p class="cap">System design &nbsp;/&nbsp; 01</p>
         <h1>Scaling Pitlane</h1>
-        <p>Follow a driver’s search for a nearby tyre shop as demand grows.</p>
+        <p>From finding a tyre shop to booking, delivery and recovery.</p>
         <nav aria-label="Chapters"></nav>
       </aside>
       <article>
@@ -191,17 +192,24 @@
             >
               <svg aria-hidden="true"><use href="#rotate-ccw" /></svg>
             </button>
-            <button id="speed" aria-label="1× animation speed" title="Change animation speed">1×</button
+            <button
+              id="speed"
+              aria-label="1× animation speed"
+              title="Change animation speed"
+            >
+              1×</button
             ><button id="motion"></button>
           </div>
           <div id="scene" aria-hidden="true">
             <svg id="lines"></svg>
             <div id="nodes"></div>
           </div>
+          <div id="backlog" hidden></div>
           <div id="flow" class="sr"></div>
           <div class="controls">
             <label for="load"
-              >Customer traffic <output for="load"></output
+              ><span id="controlName">Customer traffic</span>
+              <output for="load"></output
             ></label>
             <input
               id="load"
@@ -213,10 +221,11 @@
             />
             <label id="option"><input type="checkbox" /><span></span></label>
           </div>
+          <button hidden id="advance">Advance 10 seconds</button>
           <div id="metrics"></div>
         </section>
         <p class="fine">
-          Illustrative requests per second · No live traffic or AWS resources
+          Illustrative simulation · No live traffic or AWS resources
         </p>
         <section class="decision">
           <h3 id="result" aria-live="polite"></h3>
@@ -224,7 +233,7 @@
           <details>
             <summary>How the model works</summary>
             <p id="math"></p>
-            <p>
+            <p id="baseMath">
               Each healthy app server can handle 100 requests/s. The shared
               database can handle 200 reads/s. Excess work fails immediately.
               Actual capacity depends on query cost, queueing and hardware.

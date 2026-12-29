@@ -66,6 +66,20 @@ const chapters = [
     "Each request here reads one shop record. A warm cache serves 80% of accepted requests. Only misses need Postgres. A cold cache or outage can send all reads back to the database.",
   ],
 ];
+
+const firstLab = chapters.length;
+for (const lab of labs)
+  chapters.push([
+    lab.title,
+    lab.headline,
+    lab.intro,
+    lab.control[4],
+    lab.option,
+    lab.note,
+    lab.math,
+  ]);
+let lab, historyState;
+const number = (i) => String(i + 1).padStart(2, "0");
 const nav = $("nav"),
   slider = $("#load"),
   toggle = $("#option input"),
@@ -80,14 +94,19 @@ nav.innerHTML = chapters
     ([label], i) =>
       '<a href="#step-' +
       (i + 1) +
-      '"><span>0' +
-      (i + 1) +
+      '"><span>' +
+      number(i) +
       "</span>" +
       label +
       "</a>",
   )
   .join("");
 function model() {
+  if (lab)
+    return {
+      users: 100,
+      experiment: lab.run(+slider.value, toggle.checked, historyState),
+    };
   const users = +slider.value,
     on = toggle.checked;
   const edge = step === 1 && on,
@@ -118,8 +137,42 @@ function model() {
     served,
   };
 }
+function renderMetrics(stats) {
+  $("#metrics").innerHTML = stats
+    .map(
+      ([label, n, color]) =>
+        "<div>" +
+        label +
+        '<b style="color:' +
+        (color || "var(--ink)") +
+        '">' +
+        n +
+        "</b></div>",
+    )
+    .join("");
+}
 function update() {
   const m = model();
+  const comparison = m.experiment?.comparison;
+  $("#backlog").hidden = !comparison;
+  if (comparison) {
+    const [now, later, when] = comparison;
+    const max = Math.max(1, now, later);
+    $("#backlog").innerHTML = [now, later]
+      .map(
+        (value, i) =>
+          `<div><span>${i ? when : "Queue now"}</span><div class="track"><div style="width:${(100 * value) / max}%"></div></div><b>${value} jobs</b></div>`,
+      )
+      .join("");
+  }
+  if (lab) {
+    const { stats, result } = m.experiment;
+    $("output").textContent = slider.value;
+    renderMetrics(stats);
+    $("#result").textContent = result;
+    draw(m);
+    return;
+  }
   $("output").textContent = m.users + "/s";
   const stats = [
     ["Drivers served", m.served, "var(--green)"],
@@ -135,18 +188,9 @@ function update() {
         : ["App requests", m.edge ? 0 : m.incoming],
     ["DB reads attempted", m.reads, m.reads > 200 ? "var(--red)" : ""],
   ];
-  $("#metrics").innerHTML = stats
-    .map(
-      ([label, n, color]) =>
-        "<div>" +
-        label +
-        '<b style="color:' +
-        (color || "var(--ink)") +
-        '">' +
-        n +
-        "/s</b></div>",
-    )
-    .join("");
+  renderMetrics(
+    stats.map(([name, value, color]) => [name, value + "/s", color]),
+  );
   $("#result").textContent = m.edge
     ? "The edge serves every photo."
     : m.down
@@ -183,57 +227,80 @@ function draw(m) {
   function link(a, b, color = blue) {
     links.push([a, b, color]);
   }
-  const users = node(0, "Customers", "users", blue, m.bots ? -1 : 0);
-  let prev = users;
-  if (!step) {
-    prev = node(2, "Caddy", "route", purple);
-    link(users, prev);
-  }
-  if (step) {
-    const edge = node(1, "CloudFront", "globe", purple);
-    link(users, edge);
-    if (m.bots) link(node(0, "Bot", "bot", red, 1), edge, red);
-    prev = edge;
-    if (step === 5 && m.blocked) {
-      prev = node(2, "AWS WAF", "shield-check", green);
-      link(edge, prev, green);
+  if (m.experiment) {
+    const colors = { blue, green, red, purple, gray },
+      seen = new Map();
+    function add(n) {
+      if (!seen.has(n.label))
+        seen.set(
+          n.label,
+          node(n.column, n.label, n.icon, colors[n.tone], n.row),
+        );
+      return seen.get(n.label);
     }
-  }
-  if (step >= 3) {
-    const alb = node(3, "ALB", "network", blue);
-    link(prev, alb);
-    prev = alb;
-  }
-  const cached = m.hits > 0;
-  const db = node(
-    6,
-    step >= 3 ? "Postgres" : "PostGIS",
-    "database",
-    m.reads > 200 ? red : m.edge || m.down ? gray : green,
-  );
-  const dest = cached ? node(5, "Redis", "layers", purple) : db;
-  if (cached) link(dest, db, green);
-  const overloaded = m.accepted < m.incoming && !m.edge;
-  for (const row of step >= 3 ? [-1, 0, 1] : [0]) {
-    const offline = m.down || (m.fail && row === 0);
-    const app = node(
-      4,
-      offline
-        ? "Offline"
-        : step >= 3
-          ? "EC2 #" +
-            (row + 2) +
-            " · " +
-            (Math.floor(m.accepted / m.servers) +
-              (row + 1 < m.accepted % m.servers ? 1 : 0)) +
-            "/s"
-          : "EC2 · Go",
-      "server",
-      offline || overloaded ? red : m.edge ? gray : blue,
-      row,
+    for (const path of m.experiment.paths) {
+      let prev;
+      for (const item of path) {
+        const curr = add(item);
+        if (prev && !links.some(([x, y]) => x === prev && y === curr))
+          link(prev, curr, prev.color === gray ? gray : curr.color);
+        prev = curr;
+      }
+    }
+    for (const item of m.experiment.isolated || []) add(item);
+  } else {
+    const users = node(0, "Customers", "users", blue, m.bots ? -1 : 0);
+    let prev = users;
+    if (!step) {
+      prev = node(2, "Caddy", "route", purple);
+      link(users, prev);
+    }
+    if (step) {
+      const edge = node(1, "CloudFront", "globe", purple);
+      link(users, edge);
+      if (m.bots) link(node(0, "Bot", "bot", red, 1), edge, red);
+      prev = edge;
+      if (step === 5 && m.blocked) {
+        prev = node(2, "AWS WAF", "shield-check", green);
+        link(edge, prev, green);
+      }
+    }
+    if (step >= 3) {
+      const alb = node(3, "ALB", "network", blue);
+      link(prev, alb);
+      prev = alb;
+    }
+    const cached = m.hits > 0;
+    const db = node(
+      6,
+      step >= 3 ? "Postgres" : "PostGIS",
+      "database",
+      m.reads > 200 ? red : m.edge || m.down ? gray : green,
     );
-    link(prev, app, offline || m.edge ? gray : overloaded ? red : blue);
-    link(app, dest, offline || m.edge ? gray : green);
+    const dest = cached ? node(5, "Redis", "layers", purple) : db;
+    if (cached) link(dest, db, green);
+    const overloaded = m.accepted < m.incoming && !m.edge;
+    for (const row of step >= 3 ? [-1, 0, 1] : [0]) {
+      const offline = m.down || (m.fail && row === 0);
+      const app = node(
+        4,
+        offline
+          ? "Offline"
+          : step >= 3
+            ? "EC2 #" +
+              (row + 2) +
+              " · " +
+              (Math.floor(m.accepted / m.servers) +
+                (row + 1 < m.accepted % m.servers ? 1 : 0)) +
+              "/s"
+            : "EC2 · Go",
+        "server",
+        offline || overloaded ? red : m.edge ? gray : blue,
+        row,
+      );
+      link(prev, app, offline || m.edge ? gray : overloaded ? red : blue);
+      link(app, dest, offline || m.edge ? gray : green);
+    }
   }
   const cols = [...new Set(nodes.map((n) => n.id))].sort();
   scene.style.setProperty(
@@ -320,35 +387,61 @@ function draw(m) {
     : icon("pause") + "Pause";
 }
 function show() {
-  step = Number(location.hash.match(/^#step-([1-7])$/)?.[1] || 1) - 1;
+  const index = Number(location.hash.match(/^#step-([1-9][0-9]*)$/)?.[1]) - 1;
+  step = chapters[index] ? index : 0;
+  lab = labs[step - firstLab];
+  historyState = { seconds: 0, waiting: 0, done: 0 };
+  const [name, min, max, increment] = lab?.control || [
+    "Customer traffic",
+    10,
+    400,
+    10,
+  ];
+  $("#controlName").textContent = name;
+  Object.assign(slider, { min, max, step: increment });
+  $("#advance").hidden = !lab?.timed;
+  $("#baseMath").hidden = !!lab;
   const [label, title, summary, load, option, note, math] = chapters[step];
   for (const a of nav.children) a.removeAttribute("aria-current");
   const active = nav.children[step];
   active.setAttribute("aria-current", "step");
   nav.scrollLeft = active.offsetLeft - nav.offsetLeft - 10;
+  if (nav.scrollHeight > nav.clientHeight + 5)
+    nav.scrollTop = active.offsetTop - nav.clientHeight / 2;
   $("#chapter").textContent =
-    "0" +
-    (step + 1) +
-    " / 07   ·   " +
-    (step ? "What if?  /  " + label : "Staging architecture");
+    number(step) +
+    " / " +
+    chapters.length +
+    " · " +
+    (lab
+      ? "Simulation / " + label
+      : step
+        ? "What if? / " + label
+        : "Staging architecture");
   $("h2").textContent = title;
   $("#summary").textContent = summary;
   $("#note").textContent = note;
   $("#math").textContent = math;
   $("details").open = false;
   slider.value = load;
-  toggle.checked = step >= 4;
+  toggle.checked = !lab && step >= 4;
   $("#option").hidden = !option;
   $("#option span").textContent = option;
   $("#prev").disabled = !step;
   $("#prev").style.visibility = step ? "visible" : "hidden";
   $("#prev").innerHTML = icon("arrow-left") + "Back";
   $("#next").innerHTML =
-    (step === 6 ? "Start over" : chapters[step + 1][0]) + icon("arrow-right");
+    (step === chapters.length - 1 ? "Start over" : chapters[step + 1][0]) +
+    icon("arrow-right");
   update();
 }
-$("#next").onclick = () => (location.hash = "step-" + (((step + 1) % 7) + 1));
+$("#next").onclick = () =>
+  (location.hash = "step-" + (((step + 1) % chapters.length) + 1));
 $("#prev").onclick = () => (location.hash = "step-" + step);
+$("#advance").onclick = () => {
+  historyState = model().experiment.next;
+  update();
+};
 $("#restart").onclick = show;
 $("#motion").onclick = () => {
   paused = !paused;
