@@ -262,7 +262,6 @@ function draw(m) {
         prev = curr;
       }
     }
-    for (const item of m.experiment.isolated || []) add(item);
   } else {
     const users = node(0, "Customers", "users", blue, m.bots ? -1 : 0);
     let prev = users;
@@ -370,6 +369,14 @@ function draw(m) {
       if (c !== gray) route.push(a.label + " to " + b.label);
       const count = Math.ceil((a.label === "Bot" ? m.bots : m.users) / 100);
       let dots = "";
+      // A cubic connector's midpoint is halfway between our symmetric control points.
+      if (m.experiment && c !== gray) {
+        const angle =
+          (Math.atan2((v - y) * (narrow ? 1 : 2), (u - x) * (narrow ? 2 : 1)) *
+            180) /
+          Math.PI;
+        dots = `<polygon points="-5,-5 6,0 -5,5" fill="${c}" stroke="none" transform="translate(${(x + u) / 2} ${(y + v) / 2}) rotate(${angle})"/>`;
+      }
       if (c !== gray)
         for (let j = 0; j < count; j++)
           dots +=
@@ -415,6 +422,12 @@ function show() {
   $("#controlName").textContent = name;
   Object.assign(slider, { min, max, step: increment });
   $("#advance").hidden = !lab?.timed;
+  $("#placement").hidden = !lab;
+  if (lab) {
+    const [kind, explanation] = lab.placement.split(" · ");
+    $("#placement strong").textContent = kind;
+    $("#placement span").textContent = explanation;
+  }
   $("#baseMath").hidden = !!lab;
   const [label, title, summary, load, option, note, math] = chapters[step];
   for (const a of nav.children) a.removeAttribute("aria-current");
@@ -441,7 +454,7 @@ function show() {
   $("#math").textContent = math;
   $("details").open = false;
   slider.value = load;
-  toggle.checked = !lab && step >= 4;
+  toggle.checked = lab ? !!lab.enabled : step >= 4;
   $("#option").hidden = !option;
   $("#option span").textContent = option;
   $("#prev").disabled = !step;

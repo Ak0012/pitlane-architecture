@@ -518,3 +518,23 @@ footer a {
     margin: 10px 0;
   }
 }
+#placement {
+  padding: 13px 20px;
+  font-size: 14px;
+  color: var(--sub);
+  border-bottom: 1px solid var(--line);
+  background: #f5f7ff;
+}
+#placement strong {
+  font: inherit;
+  font-weight: 700;
+  color: var(--blue);
+  letter-spacing: normal;
+  margin-right: 5px;
+}
+@media (max-width: 650px) {
+  #placement {
+    font-size: 13px;
+    padding: 12px;
+  }
+}
