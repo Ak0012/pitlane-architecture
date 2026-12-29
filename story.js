@@ -168,12 +168,11 @@ function update() {
 }
 function draw(m) {
   const narrow = matchMedia("(max-width:650px)").matches;
-  const blue = "#49ccf5",
-    green = "#40e1b4",
-    red = "#ff586f",
-    purple = "#ac97ff",
-    gray = "#8997ac";
-  scene.classList.toggle("wide", step < 3);
+  const blue = "#4157d9",
+    green = "#04755d",
+    red = "#c6364d",
+    purple = "#8648c4",
+    gray = "#909bb0";
   const nodes = [],
     links = [];
   function node(id, label, symbol, color, row = 0) {
@@ -239,16 +238,16 @@ function draw(m) {
   const cols = [...new Set(nodes.map((n) => n.id))].sort();
   scene.style.setProperty(
     "--height",
-    cols.length * 110 + (step >= 3 ? 18 : 0) + "px",
+    cols.length * 91 + (step >= 3 ? 18 : 0) + "px",
   );
   const w = scene.clientWidth,
     h = scene.clientHeight;
-  const gap = (narrow ? h - 100 : w - 172) / (cols.length - 1);
+  const gap = (narrow ? h - 100 : w - 130) / (cols.length - 1);
   const point = (n) => {
     const axis = cols.indexOf(n.id) * gap;
     return narrow
-      ? [w / 2 + n.row * Math.min(98, w * 0.3), 38 + axis]
-      : [86 + axis, h / 2 - 10 + n.row * 114];
+      ? [w / 2 + n.row * Math.min(98, w * 0.3), 36 + axis]
+      : [65 + axis, h / 2 - 9 + n.row * 96];
   };
   $("#nodes").innerHTML = nodes
     .map((n) => {
@@ -261,14 +260,10 @@ function draw(m) {
         "px;--tone:" +
         n.color +
         '">' +
-        icon("art-" + n.symbol) +
+        icon(n.symbol) +
         "<b>" +
         n.label +
-        "</b>" +
-        (n.symbol === "server" && step < 3
-          ? '<span class="multiplier">×' + m.servers + "</span>"
-          : "") +
-        "</div>"
+        "</b></div>"
       );
     })
     .join("");
@@ -291,20 +286,26 @@ function draw(m) {
         " " +
         v;
       if (c !== gray) route.push(a.label + " to " + b.label);
-      const count = 1 + Math.ceil((a.label === "Bot" ? m.bots : m.users) / 100);
+      const count = Math.ceil((a.label === "Bot" ? m.bots : m.users) / 100);
       let dots = "";
       if (c !== gray)
         for (let j = 0; j < count; j++)
-          dots += `<g fill="${c}" stroke="none"><circle r="17" opacity=".12"/><circle r="10" opacity=".21"/><circle r="5.5"/><animateMotion path="${path}" dur="${1.9 / speed}s" begin="-${((j / count + i * 0.23) * 1.9) / speed}s" repeatCount="indefinite"/></g>`;
-      if (!step && !overloaded)
-        dots += `<circle r="4" fill="${green}" stroke="none"><animateMotion path="${path}" dur="${1.9 / speed}s" keyPoints="1;0" keyTimes="0;1" calcMode="linear" repeatCount="indefinite"/></circle>`;
+          dots +=
+            '<circle r="4" stroke="white" fill="' +
+            c +
+            '"><animateMotion path="' +
+            path +
+            '" dur="' +
+            1.65 / speed +
+            's" begin="-' +
+            ((j / count + i * 0.31) * 1.65) / speed +
+            's" repeatCount="indefinite"/></circle>';
       return (
-        `<path d="${path}" stroke="${c}" stroke-width="10" opacity=".09"/>` +
         '<path d="' +
         path +
         '" stroke="' +
         c +
-        '" stroke-opacity=".76" stroke-width="2.6" ' +
+        '" stroke-opacity=".48" ' +
         (c === gray ? 'stroke-dasharray="4 6"' : "") +
         "/>" +
         dots
@@ -340,16 +341,11 @@ function show() {
   $("#option").hidden = !option;
   $("#option span").textContent = option;
   $("#prev").disabled = !step;
-
-  $("#prev").innerHTML = icon("arrow-left");
-  $("#prev").ariaLabel = "Previous chapter";
-  $("#next").innerHTML = (step === 6 ? "Replay" : "Next") + icon("arrow-right");
+  $("#prev").style.visibility = step ? "visible" : "hidden";
+  $("#prev").innerHTML = icon("arrow-left") + "Back";
+  $("#next").innerHTML =
+    (step === 6 ? "Start over" : chapters[step + 1][0]) + icon("arrow-right");
   update();
-  if (!reduced.matches && !paused)
-    scene.animate(
-      [{ transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
-      { duration: 380, easing: "ease-out" },
-    );
 }
 $("#next").onclick = () => (location.hash = "step-" + (((step + 1) % 7) + 1));
 $("#prev").onclick = () => (location.hash = "step-" + step);
