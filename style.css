@@ -538,3 +538,117 @@ footer a {
     padding: 12px;
   }
 }
+.marketLink {
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+#scenario {
+  flex-wrap: wrap;
+}
+#choice {
+  font: inherit;
+  max-width: 100%;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #bac7d8;
+  border-radius: 8px;
+  padding: 9px;
+}
+#outcomes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 16px 18px;
+  background: #fafbfe;
+  border-bottom: 1px solid var(--line);
+}
+#outcomes > div {
+  flex: 1 0 105px;
+  border: 1px solid var(--line);
+  border-top: 3px solid currentColor;
+  background: white;
+  border-radius: 9px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+#outcomes b {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+}
+.ok {
+  color: var(--green);
+}
+.wait {
+  color: #534797;
+}
+.fail {
+  color: var(--red);
+}
+#geo {
+  display: grid;
+  grid-template-columns: minmax(200px, 310px) 1fr;
+  gap: 24px;
+  align-items: center;
+  padding: 18px;
+  font-size: 14px;
+  background: #fafbfe;
+}
+#map {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  cursor: crosshair;
+  background: white;
+  outline: 1px solid var(--line);
+  stroke: none;
+  border-radius: 12px;
+}
+#geo ul {
+  list-style: none;
+  padding: 0;
+}
+#geo li:before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: #364dd3;
+}
+#geo li:nth-child(2):before {
+  background: #08715b;
+}
+#geo li:nth-child(3):before {
+  background: #9753ce;
+}
+#geo li:last-child:before {
+  background: #c3cdda;
+}
+.moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.moves button {
+  padding: 10px;
+  font-size: 13px;
+}
+#metrics b {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  #geo {
+    grid-template-columns: 1fr;
+  }
+  #scenario {
+    width: 100%;
+  }
+  #choice {
+    min-width: 0;
+  }
+  #metrics b {
+    font-size: 16px;
+  }
+}

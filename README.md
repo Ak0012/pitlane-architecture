@@ -22,8 +22,14 @@ A driver searches for a tyre shop. What happens to that request during an evenin
 | [Live tracking](https://ak0012.github.io/pitlane-architecture/#step-14) | Each active job has one technician and one viewer. Half the viewers connect to another gateway. Turn on shared messaging to reach them. |
 | [Circuit breaker](https://ak0012.github.io/pitlane-architecture/#step-15) | The technician sends a location update, but route calculation times out. Open the circuit to deliver GPS without waiting for a route. |
 | [Disaster recovery](https://ak0012.github.io/pitlane-architecture/#step-16) | A bad migration deletes orders. The last snapshot is 60 minutes old. Compare restoring that snapshot with replaying archived database logs. |
+| [Stock races](https://ak0012.github.io/pitlane-architecture/#step-17) | Several buyers each want one tyre from the same listing. Change the stock and compare what happens when every checkout reads the same snapshot. |
+| [Inventory holds](https://ak0012.github.io/pitlane-architecture/#step-18) | Move the clock forward. A successful payment arrives at minute six, a decline releases the tyre, and a late payment requires reconciliation. |
+| [Spatial indexing](https://ak0012.github.io/pitlane-architecture/#step-19) | Move the driver on the map and change the search radius. Compare a full scan with a spatial index. Both must return the same neighbours. |
+| [Provider matching](https://ak0012.github.io/pitlane-architecture/#step-20) | Find a mobile tyre mechanic. Compare nearest-first dispatch with ETA ranking, then simulate the first candidate timing out. |
+| [Slot concurrency](https://ak0012.github.io/pitlane-architecture/#step-21) | Two drivers request an hour of fitting time. Slide the second appointment across the first, then add a second bay. |
+| [Payment saga](https://ak0012.github.io/pitlane-architecture/#step-22) | Choose a failure and move through the checkout. Compare stopping on error with compensating completed steps in reverse order. |
 
-The first chapter reflects the staging topology. All capacities and traffic are illustrative. Chapters 8–16 trace the Pitlane request through Caddy and the Go API. Current and proposed paths are labelled separately. Every experiment runs locally in your browser without contacting an application or AWS account.
+The first chapter reflects the staging topology. All capacities and traffic are illustrative. Chapters 8–22 trace the Pitlane request through Caddy and the Go API. Current and proposed paths are labelled separately. Every experiment runs locally in your browser without contacting an application or AWS account.
 
 ## Where processing happens
 
@@ -33,11 +39,17 @@ The first chapter reflects the staging topology. All capacities and traffic are 
 
 Arrows show logical data flow. Background workers poll for due work. The diagrams omit acknowledgement traffic and do not imply that each icon runs on its own host.
 
+## Marketplace decisions
+
+Chapters 17, 19 and 21 illustrate the existing PostgreSQL product row lock, PostGIS distance search and schedule checks. Their controls let you compare a simplified implementation with an unsafe or less efficient alternative.
+
+Chapters 18, 20 and 22 explore proposed holds, ranked dispatch and a checkout saga. The map uses synthetic locations. Payment outcomes are simulated locally and no payment gateway is contacted.
+
 ## Implementation
 
 Open `index.html` directly. The site has no build step or runtime dependencies. The URL fragment selects a chapter. A shared capacity model drives the counters and an SVG flow diagram. Motion starts paused for visitors who prefer reduced motion.
 
-Run `node --test labs.test.js` to verify queue accounting, scaling limits and failure scenarios.
+Run `node --test labs.test.js` to verify queue accounting, scaling limits, marketplace invariants and failure scenarios.
 
 ## Credits and reading
 

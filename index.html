@@ -6,11 +6,11 @@
     <title>Scaling Pitlane · Interactive system design</title>
     <meta
       name="description"
-      content="Follow a workshop search through sixteen architecture decisions. Simulate load, failover, bot traffic and caching in your browser."
+      content="Follow a workshop search through 22 architecture decisions. Simulate load, failover, bot traffic and caching in your browser."
     />
-    <link rel="stylesheet" href="style.css?v=16-3" />
-    <script defer src="labs.js?v=16-3"></script>
-    <script defer src="story.js?v=16-3"></script>
+    <link rel="stylesheet" href="style.css?v=22-1" />
+    <script defer src="labs.js?v=22-1"></script>
+    <script defer src="story.js?v=22-1"></script>
   </head>
   <body>
     <svg hidden aria-hidden="true" style="display: none">
@@ -179,6 +179,7 @@
           </button>
           <a id="jump" href="#step-8">08 · Message queues →</a>
         </div>
+        <a class="marketLink" href="#step-17">17 · Stock races →</a>
         <nav id="chapters" aria-label="Chapters"></nav>
       </aside>
       <article>
@@ -226,9 +227,36 @@
               step="10"
               value="40"
             />
-            <label id="option"><input type="checkbox" /><span></span></label>
+            <label hidden id="scenario"
+              ><span></span
+              ><select id="choice"></select></label
+            ><label id="option"><input type="checkbox" /><span></span></label>
           </div>
           <button hidden id="advance">Advance 10 seconds</button>
+          <div id="outcomes" hidden></div>
+          <div id="geo" hidden>
+            <svg id="map" viewBox="0 0 100 100" aria-hidden="true"></svg>
+            <div>
+              <b id="position" aria-live="polite"></b>
+              <p>
+                Tap the map or move the driver in 10 km steps. Dense grids show
+                a sample of shops.
+              </p>
+              <ul>
+                <li>Driver</li>
+                <li>In radius</li>
+                <li>Checked outside radius</li>
+                <li>Skipped</li>
+              </ul>
+              <div class="moves">
+                <button data-move="West">West</button
+                ><button data-move="North">North</button
+                ><button data-move="Centre">Centre</button
+                ><button data-move="South">South</button
+                ><button data-move="East">East</button>
+              </div>
+            </div>
+          </div>
           <div id="metrics"></div>
         </section>
         <p class="fine">

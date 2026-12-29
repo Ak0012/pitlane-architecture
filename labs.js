@@ -400,4 +400,529 @@ const labs = [
   },
 ];
 
+// Marketplace experiments share the Go entry path and the diagram renderer.
+const pgNode = (name = "Postgres") => N(3, name, "database", 0, "purple");
+const statusNode = (col, label, ok, row = 0) =>
+  N(col, label, ok ? "check" : "activity", row, ok ? "green" : "red");
+const counts = (n) => n.toLocaleString("en-US");
+function contention(demand, capacity, locked) {
+  const confirmed = locked ? Math.min(capacity, demand) : demand;
+  return {
+    confirmed,
+    rejected: demand - confirmed,
+    excess: Math.max(0, confirmed - capacity),
+  };
+}
+
+// One shop at the centre of each grid cell. Count exact circle hits by row
+// so a million-shop example does not allocate a million browser objects.
+function nearby(side, radius, cx, cy, indexed) {
+  const pitch = 100 / side;
+  const span = (c, r) =>
+    Math.max(
+      0,
+      Math.min(side - 1, Math.floor((c + r) / pitch - 0.5 + 1e-9)) -
+        Math.max(0, Math.ceil((c - r) / pitch - 0.5 - 1e-9)) +
+        1,
+    );
+  const total = side * side;
+  let matches = 0;
+  for (let y = 0; y < side; y++) {
+    const dy = (y + 0.5) * pitch - cy;
+    if (Math.abs(dy) <= radius + 1e-9)
+      matches += span(cx, Math.sqrt(Math.max(0, radius ** 2 - dy ** 2)));
+  }
+  return {
+    total,
+    checked: indexed ? span(cx, radius) * span(cy, radius) : total,
+    matches,
+  };
+}
+labs.push(
+  {
+    title: "Stock races",
+    headline: "Two buyers, one last tyre",
+    placement:
+      "Current safeguard · Caddy forwards checkout to Go. Inside a PostgreSQL transaction, Pitlane checks available stock and locks the product row with FOR UPDATE. Switch the lock off to model a stale read.",
+    intro:
+      "Several buyers each want one tyre from the same listing. Change the stock and compare what happens when every checkout reads the same snapshot.",
+    control: ["Concurrent buyers", 2, 12, 1, 4],
+    choice: ["Tyres in stock", "1", "2", "4", "8"],
+    option: "Lock and recheck",
+    enabled: true,
+    note: "A lock makes later transactions wait and check the latest stock before accepting an order. Keep the transaction short. Independent buyers need this check even when every request has its own idempotency key.",
+    math: "In the unsafe example, all buyers see positive stock before any update commits. In the protected case the first buyers reserve one tyre each. The remaining buyers must refresh. This experiment ignores price and listing revisions.",
+    run(n, on, { choice = 0 } = {}) {
+      const stock = [1, 2, 4, 8][choice],
+        { confirmed, rejected, excess } = contention(n, stock, on);
+      const pg = pgNode(on ? "Row lock" : "Stale read");
+      return {
+        paths: [
+          [...request("Buyers"), pg, statusNode(4, "Orders", true, -1)],
+          [
+            pg,
+            N(
+              4,
+              excess ? "Oversold" : "Refresh",
+              "activity",
+              1,
+              excess ? "red" : rejected ? "purple" : "gray",
+            ),
+          ],
+        ],
+        stats: [
+          ["Stock", stock],
+          ["Confirmed", confirmed],
+          ["Retry", rejected],
+          ["Oversold", excess, excess ? bad : good],
+        ],
+        cards: Array.from({ length: n }, (_, i) => [
+          "Buyer " + (i + 1),
+          i < stock ? "Confirmed" : on ? "Refresh" : "Oversold",
+          i < stock ? "ok" : on ? "wait" : "fail",
+        ]),
+        result: excess
+          ? excess + " orders have no tyre to fulfil."
+          : rejected
+            ? "The last tyre goes to one buyer. Later requests see the updated stock."
+            : "Every buyer gets a tyre.",
+      };
+    },
+  },
+  {
+    title: "Inventory holds",
+    headline: "What if a buyer walks away?",
+    placement:
+      "Proposed checkout hold · Go would reserve the last tyre in PostgreSQL for ten minutes. A payment callback and an expiry worker would compete to change the same hold.",
+    intro:
+      "Move the clock forward. A successful payment arrives at minute six, a decline releases the tyre, and a late payment requires reconciliation.",
+    control: ["Elapsed minutes", 0, 15, 1, 8],
+    choice: [
+      "Payment event",
+      "No response",
+      "Paid at 6 min",
+      "Declined at 6 min",
+      "Paid at 12 min",
+    ],
+    option: "Expire at 10 min",
+    enabled: true,
+    note: "Use one conditional update to move a pending hold to sold, released or expired. A delayed callback must never sell released stock. Check the payment reference and reconcile or refund a late charge. An expiry worker must be safe to retry.",
+    math: "One tyre is held at minute zero. An on-time event resolves at minute six. If expiry is active it wins at minute ten. The clock can be rewound to inspect any point. A pending hold without expiry can block other buyers indefinitely.",
+    run(t, on, { choice = 0 } = {}) {
+      const declined = choice === 2 && t >= 6,
+        early = choice === 1 && t >= 6,
+        late = choice === 3 && t >= 12;
+      const expired = on && t >= 10 && !declined && !early,
+        sold = early || (late && !expired),
+        released = expired || declined,
+        held = !sold && !released;
+      const entry = request("Buyer"),
+        pg = pgNode("Stock hold"),
+        state = sold
+          ? "Sold"
+          : declined
+            ? "Released"
+            : expired
+              ? "Expired"
+              : "Held";
+      return {
+        paths: [
+          [...entry, pg, N(4, state, "layers", -1, held ? "purple" : "green")],
+          [
+            N(
+              0,
+              "Callback",
+              "cloud",
+              -1,
+              late || early || declined ? "purple" : "gray",
+            ),
+            entry[1],
+            entry[2],
+          ],
+          [
+            N(
+              4,
+              "Expiry job",
+              "cpu",
+              1,
+              on && !early && !declined ? "purple" : "gray",
+            ),
+            pg,
+          ],
+        ],
+        stats: [
+          ["Held", +held],
+          ["Available", +released],
+          ["Sold", +sold],
+          ["Review", +(late && expired), late && expired ? bad : good],
+        ],
+        cards: [
+          ["0 min", "Reserved", "ok"],
+          [
+            "6 min",
+            t < 6
+              ? "Waiting"
+              : early
+                ? "Paid"
+                : declined
+                  ? "Declined"
+                  : "No reply",
+            early ? "ok" : "wait",
+          ],
+          [
+            "10 min",
+            expired
+              ? "Expired"
+              : !on
+                ? "No expiry"
+                : early || declined
+                  ? "Resolved"
+                  : "Waiting",
+            expired ? "ok" : "wait",
+          ],
+          [
+            "12 min",
+            late ? (expired ? "Reconcile" : "Paid") : "—",
+            late && expired ? "fail" : late ? "ok" : "wait",
+          ],
+        ],
+        result:
+          late && expired
+            ? "The tyre was released before the charge arrived. Reconcile the payment."
+            : sold
+              ? "Payment converted the hold into a sale."
+              : released
+                ? "The tyre is available to another buyer."
+                : on
+                  ? "The hold expires in " + (10 - t) + " minutes."
+                  : "Without an expiry, an abandoned hold can block the last tyre.",
+      };
+    },
+  },
+  {
+    title: "Spatial indexing",
+    headline: "Find the shops inside the radius",
+    placement:
+      "Current search path · Go sends the driver’s position and radius to PostGIS. Pitlane has a GiST index on workshop locations. ST_DWithin checks distance alongside the other eligibility filters.",
+    intro:
+      "Move the driver on the map and change the search radius. Compare a full scan with a spatial index. Both must return the same neighbours.",
+    control: ["Radius (km)", 2, 40, 1, 15],
+    choice: ["Shops", "100", "10,000", "1,000,000"],
+    option: "Use spatial index",
+    enabled: true,
+    map: true,
+    note: "A spatial index narrows the candidate set. The exact distance check removes shops inside the square but outside the circle. Pitlane also checks the shop’s service radius for on-site work. Straight-line distance does not predict driving time.",
+    math: "Synthetic shops form a grid across a 100 km square. The square around the driver approximates an index filter. Counts use every grid point, while the drawing samples dense grids. These are distance checks in a model, not measured PostGIS timings.",
+    run(r, on, { choice = 0, x = 50, y = 50 } = {}) {
+      const side = [10, 100, 1000][choice],
+        { total, checked, matches } = nearby(side, r, x, y, on);
+      return {
+        paths: [
+          [
+            ...request(),
+            pgNode("PostGIS"),
+            N(4, on ? "GiST" : "Full scan", "layers", 0, "purple"),
+            N(5, "Distance", "route", 0, "green"),
+          ],
+        ],
+        stats: [
+          ["Shops", counts(total)],
+          ["Checked", counts(checked)],
+          ["In radius", counts(matches), good],
+          ["Skipped", counts(total - checked)],
+        ],
+        map: { x, y, r, side, on },
+        result: on
+          ? counts(total - checked) +
+            " shops skipped before the exact distance check."
+          : "Every shop requires a distance check.",
+      };
+    },
+  },
+  {
+    title: "Provider matching",
+    headline: "Who can reach the driver first?",
+    placement:
+      "Proposed ranking · After PostGIS filters nearby workshops, Go would rank eligible mechanics. A dispatch offer must still be accepted and availability rechecked before assignment.",
+    intro:
+      "Find a mobile tyre mechanic. Compare nearest-first dispatch with ETA ranking, then simulate the first candidate timing out.",
+    control: ["Radius (km)", 1, 10, 1, 6],
+    choice: [
+      "Dispatch event",
+      "All respond",
+      "First offer times out",
+      "All providers busy",
+    ],
+    option: "Rank by ETA",
+    note: "Keep eligibility separate from scoring. A nearby shop may have no free mechanic or may not travel far enough. Expire an unanswered offer before sending another, and conditionally claim the job to avoid two assignments.",
+    math: "The five simulated providers offer tyre care. Filter by search radius, service coverage and availability. Sort by distance or fixed arrival estimates, using distance to break ties. A timeout removes one candidate. The estimates are illustrative.",
+    run(r, on, { choice = 0 } = {}) {
+      const shops = [
+        ["A", 1, 5, 4, true],
+        ["B", 2, 8, 22, false],
+        ["C", 3, 2, 8, false],
+        ["D", 4, 6, 12, false],
+        ["E", 7, 10, 16, false],
+      ].map(([name, km, range, eta, busy]) => ({
+        name,
+        km,
+        eta,
+        reason:
+          km > r
+            ? "Outside radius"
+            : km > range
+              ? "No coverage"
+              : busy || choice === 2
+                ? "Busy"
+                : "",
+      }));
+      const eligible = shops
+        .filter((p) => !p.reason)
+        .sort((a, b) => (on ? a.eta - b.eta || a.km - b.km : a.km - b.km));
+      const timeout = choice === 1 ? eligible[0] : null,
+        selected = eligible[timeout ? 1 : 0],
+        match = N(4, on ? "ETA rank" : "Nearest", "network");
+      return {
+        paths: [
+          [
+            ...request(),
+            pgNode("PostGIS"),
+            match,
+            statusNode(
+              5,
+              selected ? "Shop " + selected.name : "No match",
+              !!selected,
+            ),
+          ],
+        ],
+        stats: [
+          ["In range", shops.filter((p) => p.km <= r).length],
+          ["Eligible", eligible.length],
+          ["Timeouts", +!!timeout],
+          ["ETA", selected ? selected.eta + " min" : "—"],
+        ],
+        cards: shops.map((p) => [
+          "Shop " + p.name + " · " + p.km + " km",
+          p.reason ||
+            (p === timeout
+              ? "Timed out"
+              : (p === selected ? "Offer · " : "") + p.eta + " min"),
+          p === selected ? "ok" : p === timeout ? "fail" : "wait",
+        ]),
+        result: selected
+          ? "Offer the job to shop " +
+            selected.name +
+            " with an estimated arrival in " +
+            selected.eta +
+            " minutes."
+          : "No candidate remains. Offer a wider search or schedule for later.",
+      };
+    },
+  },
+  {
+    title: "Slot concurrency",
+    headline: "Can both drivers book the same bay?",
+    placement:
+      "Current safeguard · Go locks the workshop schedule in PostgreSQL and checks capacity again. Overlapping appointments consume capacity in every half-hour block they touch.",
+    intro:
+      "Two drivers request an hour of fitting time. Slide the second appointment across the first, then add a second bay.",
+    control: ["Start offset (min)", 0, 90, 30, 30],
+    choice: ["Workshop capacity", "1 bay", "2 bays"],
+    option: "Lock and recheck",
+    enabled: true,
+    note: "An overlap can happen even when start times differ. Pitlane checks every occupied block inside the booking transaction. An independent mechanic also needs a free personal calendar across workshops.",
+    math: "Driver A books 10:00–11:00. Driver B starts zero to 90 minutes later. Both sessions last an hour. Intervals sharing just an endpoint can coexist. With locking disabled, both requests act on an empty schedule.",
+    run(offset, on, { choice = 0 } = {}) {
+      const overlap = Math.max(0, 60 - offset),
+        conflict = overlap > 0 && !choice,
+        deny = conflict && on,
+        excess = conflict && !on;
+      const pg = pgNode(on ? "Schedule lock" : "Snapshot");
+      return {
+        paths: [
+          [...request("Drivers"), pg, statusNode(4, "A booked", true, -1)],
+          [
+            pg,
+            statusNode(
+              4,
+              deny ? "B retry" : excess ? "Conflict" : "B booked",
+              !conflict,
+              1,
+            ),
+          ],
+        ],
+        stats: [
+          ["Bays", choice + 1],
+          ["Overlap", overlap + " min"],
+          ["Booked", deny ? 1 : 2],
+          [
+            "Overbooked",
+            excess ? overlap + " min" : "0 min",
+            excess ? bad : good,
+          ],
+        ],
+        cards: Array.from({ length: 5 }, (_, i) => {
+          const a = i < 2,
+            b = i >= offset / 30 && i < offset / 30 + 2;
+          return [
+            "1" + Math.floor(i / 2) + ":" + (i % 2 ? "30" : "00"),
+            [a ? "A" : "", b ? (deny ? "B retry" : "B") : ""]
+              .filter(Boolean)
+              .join(" + ") || "Free",
+            a && b && conflict ? (excess ? "fail" : "wait") : "ok",
+          ];
+        }),
+        result: deny
+          ? "Driver B must pick another time. Try an offset of 60 minutes."
+          : excess
+            ? "Two drivers expect the same bay for " + overlap + " minutes."
+            : "Both appointments fit within capacity.",
+      };
+    },
+  },
+  {
+    title: "Payment saga",
+    headline: "Payment succeeded. Fitting failed.",
+    placement:
+      "Proposed orchestration · A Go coordinator would record each checkout step in PostgreSQL. It would call the payment provider separately and publish a confirmation through Pitlane’s notification outbox only after success.",
+    intro:
+      "Choose a failure and move through the checkout. Compare stopping on error with compensating completed steps in reverse order.",
+    control: ["Step", 1, 5, 1, 5],
+    choice: [
+      "Failure point",
+      "Fitting unavailable",
+      "Stock unavailable",
+      "Payment declined",
+      "Payment response lost",
+      "Confirmation failed",
+      "No failure",
+    ],
+    option: "Run recovery",
+    enabled: true,
+    note: "A saga records progress across systems that cannot share one transaction. Use stable operation IDs, reconcile an uncertain charge before retrying and track failed refunds for review. A notification delivery failure after commit should retry independently.",
+    math: "Steps are stock, charge, fitting, order commit and recovery. The simulation assumes successful compensation. A lost response represents a captured payment discovered by reconciliation. A failed commit is known to have rolled back. A refund is modelled as completed instantly.",
+    run(t, on, { choice = 0 } = {}) {
+      const failure = [3, 1, 2, 2, 4, 6][choice],
+        failed = t >= failure,
+        recover = failed && on && t === 5,
+        unknown = choice === 3 && failed;
+      const confirmed = t >= 4 && !failed,
+        stock = failure > 1,
+        charged = t >= 2 && (failure > 2 || unknown),
+        slot = t >= 3 && failure > 3;
+      const payment = charged
+        ? recover
+          ? "Refunded"
+          : unknown
+            ? "Unknown"
+            : "Captured"
+        : failed && choice === 2
+          ? "Declined"
+          : "—";
+      const entry = request("Buyer"),
+        pg = pgNode("Saga log"),
+        gateway = N(
+          3,
+          "Payment",
+          "cloud",
+          -1,
+          t < 2 || !stock
+            ? "gray"
+            : payment === "Unknown" || payment === "Declined"
+              ? "red"
+              : "purple",
+        );
+      const stages = ["Stock", "Charge", "Fitting", "Commit", "Recovery"];
+      return {
+        paths: [
+          [...entry, pg],
+          [entry[2], gateway],
+          [
+            pg,
+            N(
+              4,
+              "Fitting",
+              "book-open",
+              0,
+              t < 3 || failure < 3 ? "gray" : failure === 3 ? "red" : "purple",
+            ),
+          ],
+          [
+            pg,
+            N(
+              4,
+              confirmed ? "Outbox" : "Recovery",
+              "workflow",
+              1,
+              confirmed || recover ? "green" : failed ? "red" : "gray",
+            ),
+          ],
+        ],
+        stats: [
+          ["Stock", !stock || recover ? "Free" : confirmed ? "Sold" : "Held"],
+          ["Payment", payment],
+          ["Slot", slot && !recover ? "Booked" : "Free"],
+          [
+            "Order",
+            confirmed
+              ? "Confirmed"
+              : recover
+                ? "Cancelled"
+                : failed
+                  ? "Stopped"
+                  : "Pending",
+          ],
+        ],
+        cards: stages.map((name, i) => {
+          const k = i + 1;
+          const value =
+            k === 5
+              ? recover
+                ? "Recovered"
+                : failed && t === 5
+                  ? "Skipped"
+                  : "—"
+              : k > t || k > failure
+                ? "—"
+                : k === 2
+                  ? payment
+                  : k === failure
+                    ? "Failed"
+                    : recover
+                      ? "Released"
+                      : "Done";
+          return [
+            name,
+            value,
+            value === "—"
+              ? "wait"
+              : ["Failed", "Skipped", "Unknown", "Declined"].includes(value)
+                ? "fail"
+                : "ok",
+          ];
+        }),
+        result: confirmed
+          ? "Order committed. The outbox can now publish the confirmation."
+          : recover
+            ? unknown
+              ? "Reconciliation found the charge. The refund and hold release are complete."
+              : charged
+                ? "Completed reservations released and payment refunded."
+                : stock
+                  ? "The stock hold was released."
+                  : "No resources were reserved."
+            : failed
+              ? unknown
+                ? "The outcome is unknown. Check the provider before retrying."
+                : t < 5
+                  ? "Checkout stopped. Advance to step five to inspect recovery."
+                  : stock
+                    ? "Recovery is off. Reserved resources still need attention."
+                    : "Stock was unavailable. No charge was attempted."
+              : "Processing step " + t + " of five.",
+      };
+    },
+  },
+);
+
 if (typeof module !== "undefined") module.exports = labs;

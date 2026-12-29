@@ -166,8 +166,67 @@ function renderMetrics(stats) {
     )
     .join("");
 }
+function renderExperiment({ cards, map }) {
+  const view = $("#outcomes");
+  view.hidden = !cards;
+  if (cards)
+    view.innerHTML = cards
+      .map(
+        ([title, text, state]) =>
+          `<div class="${state}">${title}<b>${text}</b></div>`,
+      )
+      .join("");
+  $("#geo").hidden = !map;
+  if (!map) return;
+  const { x, y, r, side, on } = map;
+  let marks = "";
+  // Representative points only for dense grids. Metrics use the full population.
+  const samples = Math.min(side, 32);
+  for (let j = 0; j < samples; j++)
+    for (let i = 0; i < samples; i++) {
+      const px = ((Math.floor((i * side) / samples) + 0.5) * 100) / side,
+        py = ((Math.floor((j * side) / samples) + 0.5) * 100) / side;
+      const inside = Math.hypot(px - x, py - y) <= r;
+      const scanned = !on || Math.max(Math.abs(px - x), Math.abs(py - y)) <= r;
+      marks += `<circle cx="${px}" cy="${py}" r="${side === 10 ? 1.25 : 0.78}" fill="${inside ? "#08715b" : scanned ? "#9753ce" : "#c3cdda"}"/>`;
+    }
+  $("#map").innerHTML =
+    `${on ? `<rect x="${x - r}" y="${y - r}" height="${r * 2}" width="${r * 2}" fill="#efeaff" stroke="#8552cb" stroke-width=".5" stroke-dasharray="2 1"/>` : ""}
+ <circle cx="${x}" cy="${y}" r="${r}" fill="#c6eee4" stroke="#08715b" stroke-width=".6"/>${marks}
+ <circle cx="${x}" cy="${y}" r="2.4" fill="#364dd3" stroke="white" stroke-width=".7"/>`;
+  $("#position").textContent = "Driver at " + x + ", " + y + " km";
+}
+function moveDriver(x, y) {
+  const clamp = (v) => Math.min(99, Math.max(1, Math.round(v)));
+  Object.assign(historyState, { x: clamp(x), y: clamp(y) });
+  update();
+}
+$("#map").onclick = (e) => {
+  const box = e.currentTarget.getBoundingClientRect();
+  moveDriver(
+    (100 * (e.clientX - box.left)) / box.width,
+    (100 * (e.clientY - box.top)) / box.height,
+  );
+};
+$("#geo").onclick = (e) => {
+  const dir = e.target.dataset.move;
+  if (!dir) return;
+  const { x = 50, y = 50 } = historyState;
+  if (dir === "Centre") moveDriver(50, 50);
+  else
+    moveDriver(
+      x + (dir === "East" ? 10 : dir === "West" ? -10 : 0),
+      y + (dir === "North" ? -10 : dir === "South" ? 10 : 0),
+    );
+};
+$("#choice").onchange = (e) => {
+  historyState.choice = e.target.selectedIndex;
+  update();
+};
+
 function update() {
   const m = model();
+  renderExperiment(m.experiment || {});
   const comparison = m.experiment?.comparison;
   $("#backlog").hidden = !comparison;
   if (comparison) {
@@ -419,6 +478,15 @@ function show() {
     400,
     10,
   ];
+  $("#scenario").hidden = !lab?.choice;
+  if (lab?.choice) {
+    const [label, ...options] = lab.choice;
+    $("#scenario span").textContent = label;
+    $("#choice").replaceChildren(
+      ...options.map((name) => new Option(name, name)),
+    );
+    historyState.choice = 0;
+  }
   $("#controlName").textContent = name;
   Object.assign(slider, { min, max, step: increment });
   $("#advance").hidden = !lab?.timed;
